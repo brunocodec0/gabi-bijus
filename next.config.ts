@@ -18,17 +18,15 @@ const csp = [
 
 const nextConfig: NextConfig = {
   images: {
-    // Next 16 passou a exigir a allowlist de qualidade (o padrão virou
-    // [75], travando TODA imagem em 75% — foi o que deixou as fotos do
-    // hero/catálogo sem qualidade). 90 no hero/galeria, 85 no catálogo.
-    // Valor fora da lista é arredondado pro mais próximo, então tem que
-    // estar aqui.
-    qualities: [75, 85, 90],
+    // As fotos já saem do upload comprimidas (WebP, ≤2.5 MB) — a
+    // otimização da Vercel é redundante e tem cota limitada no plano
+    // gratuito, que esgota e retorna 402. Servimos direto do CDN do
+    // Supabase.
+    unoptimized: true,
     // Necessário apenas para os placeholders SVG locais da fase de mock.
-    // Os SVGs são servidos com sandbox e sem scripts.
     dangerouslyAllowSVG: true,
     contentSecurityPolicy: "default-src 'self'; script-src 'none'; sandbox;",
-    // Fotos enviadas pelo painel ficam no Storage do Supabase
+    // Mantido para que o Next não rejeite as URLs em tempo de build.
     remotePatterns: [
       {
         protocol: "https",
