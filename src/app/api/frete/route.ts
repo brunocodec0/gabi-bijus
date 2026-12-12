@@ -148,8 +148,10 @@ export async function POST(request: Request) {
         disponivel: true,
         opcoes: [],
         expressa,
+        // Mesmo com a expressa, avisa que os Correios não cotaram, para a
+        // cliente não achar que a expressa é a única opção.
         erro: expressa
-          ? undefined
+          ? "Não conseguimos cotar os Correios agora, mas você pode escolher a entrega expressa ou combinar pelo WhatsApp. 💛"
           : "Não conseguimos cotar agora — o frete pode ser combinado pelo WhatsApp. 💛",
       },
       { status: expressa ? 200 : 502 },

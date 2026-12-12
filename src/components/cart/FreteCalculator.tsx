@@ -28,6 +28,7 @@ export function FreteCalculator({ compacto = false }: { compacto?: boolean }) {
   const [expressa, setExpressa] = useState<Expressa | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [carregando, setCarregando] = useState(false);
+  const [calculou, setCalculou] = useState(false);
 
   const formatCep = (raw: string) => {
     const d = raw.replace(/\D/g, "").slice(0, 8);
@@ -40,6 +41,7 @@ export function FreteCalculator({ compacto = false }: { compacto?: boolean }) {
     setExpressa(null);
     setFrete(null);
     setCarregando(true);
+    setCalculou(false);
     try {
       const res = await fetch("/api/frete", {
         method: "POST",
@@ -49,9 +51,8 @@ export function FreteCalculator({ compacto = false }: { compacto?: boolean }) {
       const data = await res.json();
       if (!data.disponivel) {
         setErro("Cálculo de frete indisponível no momento.");
-      } else if (data.erro) {
-        setErro(data.erro);
       } else {
+        if (data.erro) setErro(data.erro);
         setOpcoes(data.opcoes ?? []);
         setExpressa(data.expressa ?? null);
       }
@@ -59,6 +60,7 @@ export function FreteCalculator({ compacto = false }: { compacto?: boolean }) {
       setErro("Não conseguimos cotar agora. Combine pelo WhatsApp. 💛");
     } finally {
       setCarregando(false);
+      setCalculou(true);
     }
   };
 
@@ -69,6 +71,7 @@ export function FreteCalculator({ compacto = false }: { compacto?: boolean }) {
         (opcao.prazoDias ? ` — até ${opcao.prazoDias} dias úteis` : ""),
       price: opcao.preco,
       cep: formatCep(cep),
+      tipo: "correios",
     });
   };
 
@@ -80,18 +83,33 @@ export function FreteCalculator({ compacto = false }: { compacto?: boolean }) {
       label: expressa.label,
       price: expressa.valor ?? 0,
       cep: formatCep(cep),
+      tipo: "expressa",
     });
   };
 
-  const selecionadoId = (o: Opcao) =>
-    frete?.price === o.preco && frete?.label.startsWith(o.nome);
+  // Cotação indisponível: o frete continua obrigatório, mas a cliente
+  // pode seguir pedindo para combinar o envio direto no WhatsApp.
+  const escolherCombinar = () =>
+    setFrete({
+      label: "Combinar o envio pelo WhatsApp",
+      price: 0,
+      cep: formatCep(cep),
+      tipo: "combinar",
+    });
+  const combinarSelecionado = frete?.tipo === "combinar";
 
-  const expressaSelecionada =
-    !!expressa && !!frete && frete.label.startsWith(expressa.label);
+  const selecionadoId = (o: Opcao) =>
+    frete?.tipo === "correios" &&
+    frete.price === o.preco &&
+    frete.label.startsWith(o.nome);
+
+  const expressaSelecionada = !!expressa && frete?.tipo === "expressa";
 
   return (
     <div className={compacto ? "" : "mt-6 rounded-3xl bg-bg px-5 py-5"}>
-      <p className="label-caps text-earth">Calcular frete</p>
+      <p className="label-caps text-earth">
+        Calcular frete <span className="text-text/50">(obrigatório)</span>
+      </p>
 
       <div className="mt-2.5 flex gap-2">
         <input
@@ -116,6 +134,26 @@ export function FreteCalculator({ compacto = false }: { compacto?: boolean }) {
       </div>
 
       {erro && <p className="mt-2.5 text-sm text-text/70">{erro}</p>}
+
+      {/* Sem cotação: ainda assim deixa a cliente seguir, combinando o envio. */}
+      {(erro || (calculou && opcoes.length === 0 && !expressa)) && (
+        <label
+          className={`mt-3 flex cursor-pointer items-center gap-2.5 rounded-2xl border px-4 py-2.5 text-sm transition-colors ${
+            combinarSelecionado
+              ? "border-primary bg-primary/5"
+              : "border-text/10 bg-white hover:border-primary/50"
+          }`}
+        >
+          <input
+            type="radio"
+            name="frete"
+            checked={combinarSelecionado}
+            onChange={escolherCombinar}
+            className="h-4 w-4 shrink-0 accent-primary"
+          />
+          <span className="font-medium">Combinar o envio pelo WhatsApp</span>
+        </label>
+      )}
 
       {(opcoes.length > 0 || expressa) && (
         <div
@@ -146,7 +184,7 @@ export function FreteCalculator({ compacto = false }: { compacto?: boolean }) {
                     ⚡ {expressa.label}
                   </span>
                   <span className="block text-xs text-text/50">
-                    Você é aqui pertinho! 💛
+                    Você é aqui pertinho! Se preferir, escolha os Correios 💛
                   </span>
                 </span>
               </span>
@@ -154,6 +192,10 @@ export function FreteCalculator({ compacto = false }: { compacto?: boolean }) {
                 {expressa.valor === null ? "a combinar" : formatBRL(expressa.valor)}
               </span>
             </label>
+          )}
+
+          {expressa && opcoes.length > 0 && (
+            <p className="label-caps pt-1 text-text/50">Ou pelos Correios</p>
           )}
 
           {opcoes.map((o) => (

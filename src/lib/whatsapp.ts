@@ -24,7 +24,15 @@ export interface FreteEscolhido {
   label: string; // ex.: "PAC (Correios) — até 8 dias úteis"
   price: number;
   cep: string;
+  /** forma de envio escolhida — a Gabi vê isso no pedido */
+  tipo?: "correios" | "expressa" | "combinar";
 }
+
+const NOME_ENVIO: Record<NonNullable<FreteEscolhido["tipo"]>, string> = {
+  correios: "Correios",
+  expressa: "Uber Flash (entrega expressa)",
+  combinar: "A combinar",
+};
 
 export interface CupomAplicado {
   code: string;
@@ -64,11 +72,12 @@ export function orderMessage(
     linhas.push(`Cupom ${cupom.code}: −${formatBRL(cupom.desconto)}`);
   }
   if (frete) {
-    // price 0 = entrega a combinar (ex.: Uber Flash sem valor fixo).
+    // price 0 = valor a combinar (ex.: Uber Flash sem valor fixo).
     const valorFrete = frete.price > 0 ? formatBRL(frete.price) : "a combinar";
-    linhas.push(
-      `Frete estimado (${frete.label}, CEP ${frete.cep}): ${valorFrete}`,
-    );
+    linhas.push(`🚚 Forma de envio: ${NOME_ENVIO[frete.tipo ?? "correios"]}`);
+    linhas.push(`Opção: ${frete.label}`);
+    linhas.push(`CEP de entrega: ${frete.cep}`);
+    linhas.push(`Frete estimado: ${valorFrete}`);
   }
   const total =
     Math.max(0, subtotal - (cupom?.desconto ?? 0)) + (frete?.price ?? 0);
